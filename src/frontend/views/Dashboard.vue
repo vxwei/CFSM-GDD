@@ -51,68 +51,6 @@
           </div>
         </div>
       </div>
-      <div class="filter-wrap" ref="filterWrap">
-        <div class="filter-bar" id="ajax-filters">
-          <button
-            v-for="item in visibleFilterOptions"
-            :key="item.code"
-            type="button"
-            class="filter-tag"
-            :class="{ active: currentFilter === item.code, 'filter-tag-unknown': item.code === 'unknown' }"
-            :data-filter="item.code"
-            @click="setFilter(item.code)"
-          >
-            <span v-if="item.code === 'unknown'" class="filter-tag-icon">🏳️</span>
-            <img v-else-if="item.flagCode" :src="getPublicAssetUrl('flags/' + item.flagCode + '.svg')" :alt="item.code">
-            <span class="filter-tag-label">{{ item.label }}</span>
-            <span class="filter-tag-count">{{ item.count }}</span>
-          </button>
-          <div v-if="overflowFilterOptions.length > 0" class="filter-more" :class="{ active: isOverflowFilterActive }">
-            <button
-              type="button"
-              class="filter-tag filter-more-btn"
-              :class="{ active: isOverflowFilterActive }"
-              @click.stop="toggleFilterMore"
-            >
-              <span class="filter-tag-label">{{ filterMoreLabel }}</span>
-              <span class="filter-tag-count">{{ overflowFilterOptions.length }}</span>
-            </button>
-            <div v-if="filterMoreOpen" class="filter-more-menu">
-              <button
-                v-for="item in overflowFilterOptions"
-                :key="item.code"
-                type="button"
-                class="filter-tag filter-more-item"
-                :class="{ active: currentFilter === item.code, 'filter-tag-unknown': item.code === 'unknown' }"
-                :data-filter="item.code"
-                @click="setFilter(item.code)"
-              >
-                <span v-if="item.code === 'unknown'" class="filter-tag-icon">🏳️</span>
-                <img v-else-if="item.flagCode" :src="getPublicAssetUrl('flags/' + item.flagCode + '.svg')" :alt="item.code">
-                <span class="filter-tag-label">{{ item.label }}</span>
-                <span class="filter-tag-count">{{ item.count }}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-        <div ref="filterMeasure" class="filter-measure" aria-hidden="true">
-          <button
-            v-for="item in filterOptionEntries"
-            :key="item.code"
-            type="button"
-            class="filter-tag filter-measure-tag"
-          >
-            <span v-if="item.code === 'unknown'" class="filter-tag-icon">🏳️</span>
-            <img v-else-if="item.flagCode" :src="getPublicAssetUrl('flags/' + item.flagCode + '.svg')" :alt="item.code">
-            <span class="filter-tag-label">{{ item.label }}</span>
-            <span class="filter-tag-count">{{ item.count }}</span>
-          </button>
-          <button ref="filterMoreMeasure" type="button" class="filter-tag filter-more-btn">
-            <span class="filter-tag-label">{{ filterMoreLabel }}</span>
-            <span class="filter-tag-count">{{ filterOptionEntries.length }}</span>
-          </button>
-        </div>
-      </div>
     </div>
 
     <div class="global-stats" :class="{ 'mikus-global-stats': isMikusTheme }">
@@ -152,7 +90,7 @@
 
     <div id="view-card" class="view-panel" :class="{ active: isCardView, 'high-density': filteredServers.length > 12 }">
       <div v-if="groupedServers.length === 0" class="empty-state">
-        [!] {{ trans.noServer }} <a href="/admin#/admin" class="admin-link-color">{{ trans.backToAdmin }}</a>{{ trans.noServerSuffix }}
+        [!] {{ trans.noServer }} <a href="/admin" class="admin-link-color">{{ trans.backToAdmin }}</a>{{ trans.noServerSuffix }}
       </div>
       <div v-else>
         <div v-for="group in groupedServers" :key="group.name" class="group-section">

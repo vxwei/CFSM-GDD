@@ -76,7 +76,7 @@ const { currentTheme, setTheme } = useTheme()
 const currentLang = ref('en')
 const route = useRoute()
 const isAdminPage = ref(route.path === '/admin')
-const adminHref = computed(() => hasConfiguredApiBase() ? '/#/admin' : '/admin#/admin')
+const adminHref = computed(() => '/admin')
 
 const setLang = (lang) => {
   setLanguage(lang)

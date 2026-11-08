@@ -468,6 +468,6 @@ const getAgentVersionClass = (version) => {
   return normalizeVersion(version) === latest ? 'text-green' : 'text-red'
 }
 const getServerQuery = () => props.selectedApiIndex ? `?apiIndex=${props.selectedApiIndex}` : ''
-// 详情页是公开页面，走域名根路径入口 /#/server/:id
-const getServerDetailHref = (server) => `/#/server/${encodeURIComponent(server.id)}${getServerQuery()}`
+// 详情页是公开页面，history 路由 /server/:id
+const getServerDetailHref = (server) => `/server/${encodeURIComponent(server.id)}${getServerQuery()}`
 </script>

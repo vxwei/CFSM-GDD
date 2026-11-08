@@ -181,6 +181,8 @@ async function fetchHistoryData(env, request, id, hours, columns, sys = null) {
   return createSuccessResponse(sanitizedData, { 'X-Cache': 'MISS' });
 }
 
+let cfUsagePublicCache = { at: 0, data: null };
+
 export default {
   async fetch(request, env, ctx) {
     setDebug(env.DEBUG);
@@ -204,9 +206,7 @@ export default {
       const target = new URL(request.url);
       const search = target.search;
       target.pathname = '/admin';
-      target.search = '';
-      // 与前端入口地址统一为 #/admin 形式；旧式 #admin 由前端归一化兼容
-      target.hash = `/admin${search}`;
+      // history 路由：直接落到 /admin，不再拼 hash
       return Response.redirect(target.toString(), 302);
     }
 
@@ -275,6 +275,84 @@ export default {
     async function ensureFullSettings() {
       sys = await loadSettings(env.DB);
       return sys;
+    }
+
+    async function handleCfUsagePublic(sys) {
+      const now = Date.now();
+      if (cfUsagePublicCache.data && now - cfUsagePublicCache.at < 300000) {
+        return createSuccessResponse({ ...cfUsagePublicCache.data, cached: true });
+      }
+      const accountId = sys?.cloudflare_account_id;
+      const token = sys?.cloudflare_token;
+      if (!accountId || !token) {
+        return createSuccessResponse({ available: false });
+      }
+      try {
+        const start = new Date();
+        start.setUTCHours(0, 0, 0, 0);
+        const end = new Date();
+        const query = `query CfUsagePublic($accountTag: string!, $start: Date, $end: Date, $startTime: Time!, $endTime: Time!) {
+          viewer {
+            accounts(filter: { accountTag: $accountTag }) {
+              d1AnalyticsAdaptiveGroups(limit: 10000, filter: { date_geq: $start, date_leq: $end }) {
+                sum { rowsRead rowsWritten }
+              }
+              workersInvocationsAdaptive(limit: 10000, filter: { datetime_geq: $startTime, datetime_leq: $endTime }) {
+                sum { requests responseBodySize }
+              }
+              durableObjectsInvocationsAdaptiveGroups(limit: 10000, filter: { date_geq: $start, date_leq: $end }) {
+                sum { requests }
+              }
+            }
+          }
+        }`;
+        const resp = await fetch('https://api.cloudflare.com/client/v4/graphql', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query,
+            variables: {
+              accountTag: accountId,
+              start: start.toISOString().slice(0, 10),
+              end: end.toISOString().slice(0, 10),
+              startTime: start.toISOString(),
+              endTime: end.toISOString()
+            }
+          })
+        });
+        const json = await resp.json();
+        if (!resp.ok || json.errors) throw new Error('Cloudflare GraphQL request failed');
+        const account = json.data?.viewer?.accounts?.[0] || {};
+        let rowsRead = 0, rowsWritten = 0, requests = 0, trafficBytes = 0, doRequests = 0;
+        for (const g of account.d1AnalyticsAdaptiveGroups || []) {
+          rowsRead += Number(g.sum?.rowsRead || 0);
+          rowsWritten += Number(g.sum?.rowsWritten || 0);
+        }
+        for (const g of account.workersInvocationsAdaptive || []) {
+          requests += Number(g.sum?.requests || 0);
+          trafficBytes += Number(g.sum?.responseBodySize || 0);
+        }
+        for (const g of account.durableObjectsInvocationsAdaptiveGroups || []) {
+          doRequests += Number(g.sum?.requests || 0);
+        }
+        const data = {
+          available: true,
+          date: start.toISOString().slice(0, 10),
+          requests,
+          trafficBytes,
+          rowsRead,
+          rowsWritten,
+          doRequests,
+          updatedAt: now
+        };
+        cfUsagePublicCache = { at: now, data };
+        return createSuccessResponse({ ...data, cached: false });
+      } catch (e) {
+        if (cfUsagePublicCache.data) {
+          return createSuccessResponse({ ...cfUsagePublicCache.data, cached: true, stale: true });
+        }
+        return createSuccessResponse({ available: false });
+      }
     }
 
     const routes = [
@@ -397,6 +475,10 @@ export default {
       { method: 'GET', path: '/api/servers', handler: async () => {
         await ensureFullSettings();
         return handleServersAPI(request, env, sys);
+      }},
+      { method: 'GET', path: '/api/cf-usage', handler: async () => {
+        await ensureSiteSettings();
+        return handleCfUsagePublic(sys);
       }},
       { method: 'GET', path: '/api/ws', handler: async () => handleWebSocketUpgrade(request, env) },
 

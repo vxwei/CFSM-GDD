@@ -19,8 +19,8 @@ const ADMIN_HASH = '#/admin'
 // $ 边界是必需的：否则 #/administrator、#adminx 这类前缀误匹配会拼出不存在的路由，渲染成空白页
 const ADMIN_HASH_QUERY = /^#\/?admin(\?.*)?$/
 
-// 私有站跳转、主题入口共用的标准后台地址
-export const ADMIN_ENTRY_URL = `${ADMIN_PATH}${ADMIN_HASH}`
+// 私有站跳转、主题入口共用的标准后台地址（本站已改为 history 路由，无 hash）
+export const ADMIN_ENTRY_URL = ADMIN_PATH
 
 export const isAdminPath = (pathname) => {
   const path = pathname ?? (typeof window !== 'undefined' ? window.location.pathname : '')
@@ -32,6 +32,8 @@ export const isAdminPath = (pathname) => {
  * @returns {string|null} 需要改写时返回目标 URL，已经处于标准形式时返回 null
  */
 export const resolveAdminEntryUrl = ({ pathname = '', search = '', hash = '' } = {}) => {
+  // history 路由下 pathname 即路由，无需再归一化到 hash 形式
+  return null
   if (!isAdminPath(pathname)) return null
 
   // 查询参数整体搬进 hash：hash history 会把 location.search 并入 base，

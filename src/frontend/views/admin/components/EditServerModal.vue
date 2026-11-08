@@ -35,6 +35,11 @@
         <textarea name="edit_note" autocomplete="off" v-model="editForm.note" class="form-textarea" rows="2" :placeholder="trans.notePlaceholder"></textarea>
       </div>
 
+      <div class="form-group">
+        <label class="form-label">{{ trans.affLink }}</label>
+        <input type="url" name="edit_aff_link" autocomplete="off" v-model.trim="editForm.aff_link" class="form-input" :placeholder="trans.affLinkPlaceholder">
+      </div>
+
       <div class="form-row mobile-two-row">
         <div class="form-group flex-1">
           <label class="form-label">{{ trans.currency }}</label>

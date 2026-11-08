@@ -1023,6 +1023,7 @@ const editForm = ref({
   region: '',
   tags: '',
   note: '',
+  aff_link: '',
   price: '',
   billing_cycle: 'month',
   auto_renewal: false,
@@ -1949,6 +1950,7 @@ const createEditFormFromServer = (server) => ({
     region: server.region_override ?? (server.region || ''),
     tags: server.tags || '',
     note: server.note || '',
+    aff_link: server.aff_link || '',
     price: normalizePrice(server.price),
     billing_cycle: normalizeBillingCycle(detectBillingCycle(server.price) || server.billing_cycle),
     auto_renewal: server.auto_renewal === '1' || server.auto_renewal === 1 || server.auto_renewal === true,
@@ -2094,6 +2096,12 @@ const saveEdit = async () => {
   editForm.value.billing_cycle = normalizedBillingCycle
   editForm.value.expire_date = normalizedExpireDate
 
+  const rawAffLink = String(editForm.value.aff_link || '').trim().slice(0, 500)
+  if (rawAffLink && !/^https?:\/\//i.test(rawAffLink)) {
+    saveResult.value = { success: false, error: getMessage('invalidAffLink') }
+    return
+  }
+
   const data = {
     action: 'edit',
     id: editForm.value.id,
@@ -2102,6 +2110,7 @@ const saveEdit = async () => {
     region: editForm.value.region,
     tags: editForm.value.tags,
     note: editForm.value.note,
+    aff_link: rawAffLink,
     price: normalizedPrice,
     billing_cycle: normalizedBillingCycle,
     auto_renewal: normalizedAutoRenewal,
