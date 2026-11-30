@@ -40,3 +40,6 @@ Thumbs.db
 # Cloudflare Workers
 .wrangler/
 dist/
+
+# 本机部署配置（含真实 D1 与密钥，不入库）
+wrangler.deploy.toml
