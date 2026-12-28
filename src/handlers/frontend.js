@@ -352,7 +352,10 @@ async function fetchWithCache(rawUrl, contentType, workerCacheUrl, workerCacheTt
   if (!originResponse.ok) {
     return new Response('Theme file not found', {
       status: originResponse.status,
-      headers: { 'Content-Type': 'text/plain;charset=UTF-8' }
+      headers: {
+        'Content-Type': 'text/plain;charset=UTF-8',
+        'Cache-Control': 'no-store'
+      }
     });
   }
 
@@ -387,6 +390,7 @@ async function serveThemeAsset(request, themeUrl) {
       status: 404,
       headers: {
         'Content-Type': 'text/plain;charset=UTF-8',
+        'Cache-Control': 'no-store',
         'X-CFSM-Theme-Asset': '1'
       }
     });
@@ -431,6 +435,7 @@ function buildHtmlResponse(html, settings, request, env = {}, previewThemeUrl = 
   const rendered = injectAppearanceSettings(html, settings, env);
   const headers = new Headers({
     'Content-Type': 'text/html;charset=UTF-8',
+    'Cache-Control': 'no-cache',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Content-Security-Policy': rendered.csp
@@ -450,6 +455,7 @@ function buildThemeIndexErrorResponse() {
     status: 502,
     headers: {
       'Content-Type': 'text/plain;charset=UTF-8',
+      'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff'
     }
   });
@@ -458,6 +464,7 @@ function buildThemeIndexErrorResponse() {
 function buildPreviewUnauthorizedResponse(request, isAsset = false) {
   const headers = new Headers({
     'Content-Type': 'text/plain;charset=UTF-8',
+    'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'Set-Cookie': buildClearPreviewCookie(request)
   });
