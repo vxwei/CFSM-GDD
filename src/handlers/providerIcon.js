@@ -6,7 +6,6 @@
 // 安全边界：只接受裸主机名（拒绝 IP、localhost、内网后缀），
 // 只请求固定路径，响应必须是图片且不超过 256KB，结果缓存 1 天。
 
-const ICON_PATHS = ['/favicon.ico', '/favicon.png'];
 const MAX_ICON_BYTES = 256 * 1024;
 const CACHE_TTL_SECONDS = 86400;
 
@@ -47,6 +46,69 @@ function notFound() {
   });
 }
 
+
+const BROWSER_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'Accept': 'image/avif,image/webp,image/png,image/svg+xml,image/*,*/*;q=0.8',
+  'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'
+};
+
+// 取一个图标地址：成功返回 {body, contentType}，失败返回 null 并记 debug。
+async function fetchIcon(target, debug) {
+  let origin;
+  try {
+    origin = await fetch(target, {
+      headers: BROWSER_HEADERS,
+      redirect: 'follow',
+      signal: AbortSignal.timeout(5000)
+    });
+  } catch (e) {
+    debug.push(`${new URL(target).hostname}:fetch-error:${e && e.name}`);
+    return null;
+  }
+  debug.push(`${new URL(target).hostname}:${origin.status}:${origin.headers.get('Content-Type') || '-'}`);
+  if (!origin.ok) return null;
+  const contentType = (origin.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+  if (!contentType.startsWith('image/') && contentType !== 'application/octet-stream') return null;
+  const body = await origin.arrayBuffer().catch(() => null);
+  if (!body || body.byteLength === 0 || body.byteLength > MAX_ICON_BYTES) return null;
+  return { body, contentType: contentType === 'application/octet-stream' ? 'image/x-icon' : contentType };
+}
+
+// 有些站根目录没有 favicon.ico（回 SPA 首页），图标只写在首页 <link rel="icon"> 里。
+async function discoverHomepageIcon(host, debug) {
+  let page;
+  try {
+    page = await fetch(`https://${host}/`, {
+      headers: { ...BROWSER_HEADERS, 'Accept': 'text/html,application/xhtml+xml' },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(5000)
+    });
+  } catch (e) {
+    debug.push(`homepage:fetch-error:${e && e.name}`);
+    return null;
+  }
+  if (!page.ok) { debug.push(`homepage:${page.status}`); return null; }
+  const html = (await page.text().catch(() => '')).slice(0, 512 * 1024);
+  const hrefs = [];
+  for (const tag of html.match(/<link\b[^>]*>/gi) || []) {
+    if (!/rel\s*=\s*["'][^"']*icon[^"']*["']/i.test(tag)) continue;
+    const m = tag.match(/href\s*=\s*["']([^"']+)["']/i);
+    if (m) hrefs.push(m[1]);
+  }
+  for (const href of hrefs.slice(0, 4)) {
+    let target;
+    try {
+      target = new URL(href, `https://${host}/`);
+    } catch (_) { continue; }
+    if (target.protocol !== 'https:' || !normalizeProviderHost(target.hostname)) continue;
+    const icon = await fetchIcon(target.toString(), debug);
+    if (icon) return icon;
+  }
+  debug.push(`homepage:icons-${hrefs.length}`);
+  return null;
+}
+
 export async function handleProviderIcon(request) {
   const url = new URL(request.url);
   const host = normalizeProviderHost(url.searchParams.get('host'));
@@ -59,31 +121,44 @@ export async function handleProviderIcon(request) {
     if (cached) return cached;
   }
 
-  for (const path of ICON_PATHS) {
-    let origin;
-    try {
-      origin = await fetch(`https://${host}${path}`, {
-        headers: { 'User-Agent': 'CFSM-Provider-Icon' },
-        redirect: 'follow',
-        signal: AbortSignal.timeout(5000)
-      });
-    } catch (_) {
-      continue;
+  const debug = [];
+  // 商家站常开机器人防护，Worker 直连取 favicon 会吃 403（如 DMIT）；
+  // 有些站根目录没有 favicon.ico（如 HKCloudX 回 SPA 首页）。
+  // 顺序：带浏览器头直连 -> 首页 <link rel="icon"> -> DuckDuckGo / Google 图标服务兜底。
+  // 图标最终都由本 Worker 同源下发，浏览器侧不直连第三方。
+  let icon = null;
+  for (const target of [`https://${host}/favicon.ico`, `https://${host}/favicon.png`]) {
+    icon = await fetchIcon(target, debug);
+    if (icon) break;
+  }
+  if (!icon) icon = await discoverHomepageIcon(host, debug);
+  if (!icon) {
+    for (const target of [
+      `https://icons.duckduckgo.com/ip3/${host}.ico`,
+      `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`
+    ]) {
+      icon = await fetchIcon(target, debug);
+      if (icon) break;
     }
-    if (!origin.ok) continue;
-    const contentType = (origin.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
-    if (!contentType.startsWith('image/') && contentType !== 'application/octet-stream') {
-      continue;
-    }
-    const body = await origin.arrayBuffer().catch(() => null);
-    if (!body || body.byteLength === 0 || body.byteLength > MAX_ICON_BYTES) continue;
-
-    const response = iconResponse(body, contentType === 'application/octet-stream' ? 'image/x-icon' : contentType);
+  }
+  if (icon) {
+    const response = iconResponse(icon.body, icon.contentType);
     if (cache) {
       await cache.put(cacheKey, response.clone()).catch(() => {});
     }
     return response;
   }
 
-  return notFound();
+  const miss = new Response('Provider icon not found', {
+    status: 404,
+    headers: {
+      'Content-Type': 'text/plain;charset=UTF-8',
+      'Cache-Control': 'public, max-age=600',
+      'X-Content-Type-Options': 'nosniff'
+    }
+  });
+  if (cache) {
+    await cache.put(cacheKey, miss.clone()).catch(() => {});
+  }
+  return miss;
 }
