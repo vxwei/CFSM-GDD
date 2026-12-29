@@ -115,7 +115,7 @@ export async function handleProviderIcon(request) {
   if (!host) return notFound();
 
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const cacheKey = new Request(`https://cfsm-provider-icon.local/${host}`, { method: 'GET' });
+  const cacheKey = new Request(`https://cfsm-provider-icon.local/v2/${host}`, { method: 'GET' });
   if (cache) {
     const cached = await cache.match(cacheKey).catch(() => null);
     if (cached) return cached;
@@ -124,10 +124,16 @@ export async function handleProviderIcon(request) {
   const debug = [];
   // 商家站常开机器人防护，Worker 直连取 favicon 会吃 403（如 DMIT）；
   // 有些站根目录没有 favicon.ico（如 HKCloudX 回 SPA 首页）。
-  // 顺序：带浏览器头直连 -> 首页 <link rel="icon"> -> DuckDuckGo / Google 图标服务兜底。
+  // 顺序：apple-touch-icon 大图标 -> favicon -> 首页 <link rel="icon"> -> DuckDuckGo / Google 兜底。
+  // 大图标内容占比通常比 favicon 大，缩到卡片小尺寸时更清楚（如 DMIT 的小字图标）。
   // 图标最终都由本 Worker 同源下发，浏览器侧不直连第三方。
   let icon = null;
-  for (const target of [`https://${host}/favicon.ico`, `https://${host}/favicon.png`]) {
+  for (const target of [
+    `https://${host}/apple-touch-icon.png`,
+    `https://${host}/apple-touch-icon-precomposed.png`,
+    `https://${host}/favicon.ico`,
+    `https://${host}/favicon.png`
+  ]) {
     icon = await fetchIcon(target, debug);
     if (icon) break;
   }
