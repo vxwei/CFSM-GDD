@@ -1116,6 +1116,7 @@ const editForm = ref({
   tags: '',
   note: '',
   aff_link: '',
+  provider_url: '',
   price: '',
   billing_cycle: 'month',
   auto_renewal: false,
@@ -2084,6 +2085,7 @@ const createEditFormFromServer = (server) => ({
     tags: server.tags || '',
     note: server.note || '',
     aff_link: server.aff_link || '',
+    provider_url: server.provider_url || '',
     price: normalizePrice(server.price),
     billing_cycle: normalizeBillingCycle(detectBillingCycle(server.price) || server.billing_cycle),
     auto_renewal: server.auto_renewal === '1' || server.auto_renewal === 1 || server.auto_renewal === true,
@@ -2235,6 +2237,17 @@ const saveEdit = async () => {
     return
   }
 
+  // 提供商网址允许直接填域名，自动补 https://。
+  let rawProviderUrl = String(editForm.value.provider_url || '').trim().slice(0, 500)
+  if (rawProviderUrl && !/^https?:\/\//i.test(rawProviderUrl)) {
+    if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(rawProviderUrl)) {
+      rawProviderUrl = `https://${rawProviderUrl}`
+    } else {
+      saveResult.value = { success: false, error: getMessage('invalidProviderUrl') }
+      return
+    }
+  }
+
   const data = {
     action: 'edit',
     id: editForm.value.id,
@@ -2244,6 +2257,7 @@ const saveEdit = async () => {
     tags: editForm.value.tags,
     note: editForm.value.note,
     aff_link: rawAffLink,
+    provider_url: rawProviderUrl,
     price: normalizedPrice,
     billing_cycle: normalizedBillingCycle,
     auto_renewal: normalizedAutoRenewal,

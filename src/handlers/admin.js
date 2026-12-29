@@ -1177,7 +1177,7 @@ export async function handleAdminAPI(request, env, sys, loadFullSettings = null,
       });
     }
     else if (data.action === 'edit') {
-      const { id, name, server_group, region, tags, note, aff_link, price, billing_cycle, auto_renewal, currency, expire_date, traffic_limit, traffic_calc_type, traffic_alert_percent, interface: networkInterfaceInput, reset_day, collect_interval, report_interval, wss_report_interval, connection_mode, ping_mode, auto_update, custom_ct, custom_cu, custom_cm, custom_bd, node_1, node_2, node_3, node_4, rx_correction, tx_correction, offline_notify_disabled, is_hidden } = data;
+      const { id, name, server_group, region, tags, note, aff_link, provider_url, price, billing_cycle, auto_renewal, currency, expire_date, traffic_limit, traffic_calc_type, traffic_alert_percent, interface: networkInterfaceInput, reset_day, collect_interval, report_interval, wss_report_interval, connection_mode, ping_mode, auto_update, custom_ct, custom_cu, custom_cm, custom_bd, node_1, node_2, node_3, node_4, rx_correction, tx_correction, offline_notify_disabled, is_hidden } = data;
       if (!id || !isValidUUID(id)) {
         return createBadRequestResponse('invalidServerId');
       }
@@ -1214,6 +1214,15 @@ export async function handleAdminAPI(request, env, sys, loadFullSettings = null,
       if (safeAffLink && !/^https?:\/\//i.test(safeAffLink)) {
         return createBadRequestResponse('invalidAffLink');
       }
+      // 提供商网址只用来取网站图标；允许直接填域名，自动补 https://。
+      let safeProviderUrl = String(provider_url || '').trim().slice(0, 500);
+      if (safeProviderUrl && !/^https?:\/\//i.test(safeProviderUrl)) {
+        if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(safeProviderUrl)) {
+          safeProviderUrl = `https://${safeProviderUrl}`;
+        } else {
+          return createBadRequestResponse('invalidProviderUrl');
+        }
+      }
 
       const toNullCorrection = (v) => {
         if (v === null || v === undefined || v === '') return null;
@@ -1236,7 +1245,7 @@ export async function handleAdminAPI(request, env, sys, loadFullSettings = null,
       try {
         await env.DB.prepare(`
           UPDATE servers
-          SET name = ?, server_group = ?, region = ?, tags = ?, note = ?, aff_link = ?, price = ?, billing_cycle = ?, auto_renewal = ?, currency = ?, expire_date = ?, traffic_limit = ?, traffic_calc_type = ?, "interface" = ?, reset_day = ?, collect_interval = ?, report_interval = ?, wss_report_interval = ?, connection_mode = ?, ping_mode = ?, auto_update = ?, custom_ct = ?, custom_cu = ?, custom_cm = ?, custom_bd = ?, node_1 = ?, node_2 = ?, node_3 = ?, node_4 = ?, rx_correction = ?, tx_correction = ?, offline_notify_disabled = ?, is_hidden = ?, traffic_alert_percent = ?
+          SET name = ?, server_group = ?, region = ?, tags = ?, note = ?, aff_link = ?, provider_url = ?, price = ?, billing_cycle = ?, auto_renewal = ?, currency = ?, expire_date = ?, traffic_limit = ?, traffic_calc_type = ?, "interface" = ?, reset_day = ?, collect_interval = ?, report_interval = ?, wss_report_interval = ?, connection_mode = ?, ping_mode = ?, auto_update = ?, custom_ct = ?, custom_cu = ?, custom_cm = ?, custom_bd = ?, node_1 = ?, node_2 = ?, node_3 = ?, node_4 = ?, rx_correction = ?, tx_correction = ?, offline_notify_disabled = ?, is_hidden = ?, traffic_alert_percent = ?
           WHERE id = ?
         `).bind(
           name || '',
@@ -1245,6 +1254,7 @@ export async function handleAdminAPI(request, env, sys, loadFullSettings = null,
           safeTags,
           safeNote,
           safeAffLink,
+          safeProviderUrl,
           billingData.price,
           billingData.billing_cycle,
           billingData.auto_renewal,

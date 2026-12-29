@@ -40,6 +40,11 @@
         <input type="url" name="edit_aff_link" autocomplete="off" v-model.trim="editForm.aff_link" class="form-input" :placeholder="trans.affLinkPlaceholder">
       </div>
 
+      <div class="form-group">
+        <label class="form-label">{{ trans.providerUrl }}</label>
+        <input type="text" name="edit_provider_url" autocomplete="off" v-model.trim="editForm.provider_url" class="form-input" :placeholder="trans.providerUrlPlaceholder">
+      </div>
+
       <div class="form-row mobile-two-row">
         <div class="form-group flex-1">
           <label class="form-label">{{ trans.currency }}</label>

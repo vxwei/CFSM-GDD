@@ -79,6 +79,7 @@ export async function initDatabase(db) {
           tags TEXT DEFAULT '',
           note TEXT DEFAULT '',
           aff_link TEXT DEFAULT '',
+          provider_url TEXT DEFAULT '',
           price TEXT DEFAULT '',
           billing_cycle TEXT DEFAULT 'month',
           auto_renewal TEXT DEFAULT '0',
