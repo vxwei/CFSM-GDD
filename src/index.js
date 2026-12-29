@@ -6,6 +6,7 @@ import { serveFrontend } from './handlers/frontend.js';
 import { handleUpdate, handleWebSocketUpgrade, handleUpdateWebSocketUpgrade } from './handlers/update.js';
 import { handleServerAPI, handleServersAPI } from './handlers/dashboard.js';
 import { handleTheme } from './handlers/theme.js';
+import { handleProviderIcon } from './handlers/providerIcon.js';
 import { isValidThemeOptions, loadSettings, loadSiteSettings, loadAppearanceOptions, normalizeFrontendWsTimeoutMinutes, normalizeLongHistoryPoints, saveThemeOptions, setDebug, debug } from './utils/settings.js';
 import { omitNullLossProbeFields } from './handlers/dashboard.js';
 import { checkAuth, hasAppPasswordAccess, simpleAuthResponse } from './middleware/auth.js';
@@ -484,6 +485,7 @@ export default {
         await ensureFullSettings();
         return handleServersAPI(request, env, sys);
       }},
+      { method: 'GET', path: '/api/provider-icon', handler: async () => handleProviderIcon(request) },
       { method: 'GET', path: '/api/cf-usage', handler: async () => {
         await ensureSiteSettings();
         return handleCfUsagePublic(sys);
